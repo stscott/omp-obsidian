@@ -61,6 +61,18 @@ omp-obsidian check --dry-run
 
 `find` tries literal matches first and falls back to semantic suggestions. Use `--literal` for identifiers, `--semantic` for paraphrases and `--private` to skip miss accounting. Similarity is not confidence that a claim is true. A search can return nothing.
 
+## When a decision depends on the answer
+
+Use `find` for routine lookups. Use `evidence` when the wrong answer would change a decision, when two notes disagree, or when a term could mean several things.
+
+```sh
+omp-obsidian evidence --term canal --term "lock gate" "Why did we leave the shortcut off the map?"
+```
+
+With the local model, this shows context from up to three candidate notes, even when similarity is too low for ordinary search. These are leads, not answers. A literal term check can expose another meaning outside the shortlist. Read the cited sources and check which project, date and decision each applies to. A signed correction can outweigh a newer informal report.
+
+If two interpretations would lead to different actions, ask which one was intended. If the notes do not establish an answer, say so. When a decision changes, keep the old rationale with its date, mark it superseded and link to its replacement. Link back from the new decision. The command does not rewrite notes or infer which account is true.
+
 ## Optional: install the agent workflow
 
 Read the [skills](omp_obsidian/assets/skills/) and [extension](omp_obsidian/assets/omp-obsidian.js) before installing. These affect the default omp profile across projects. Only install them where one shared vault is appropriate.
@@ -98,6 +110,8 @@ Skills guide the agent; they don't guarantee that it saves every finding. The to
 ```
 
 Use `check --dry-run` to preview. A recorded run must find supporting lines in the top three for at least 70% of positive questions, reject all negative controls and retain the evidence and previously passing ranks. A failed run does not lower the baseline. Inspect changed notes and retrieval behavior before changing an answer key.
+
+For a positive case, optionally add `"wrong"` with a distinctive quote from an obsolete decision or disputed report. Use a different line from the expected evidence. If the misleading passage outranks the right one or is returned without it, the check flags a regression. A lower-ranked distractor is worth reviewing but is not itself a failure. These are checks against examples you supply, not automatic fact-checking.
 
 On the untouched Lantern Loop vault, v0.1.0 with the pinned CPU model found the expected passage first for **14 of 18** questions. The other four were still missing in the top three. All three unrelated questions returned no suggestions. That's a small reproducible example, not an accuracy guarantee for your vault. Run `omp-obsidian check --dry-run` before replacing the examples to compare.
 

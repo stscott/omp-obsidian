@@ -15,3 +15,7 @@ Send two volunteers around the route in opposite directions at dusk. On the tria
 For a blocked crossing, mark the nearest numbered lamp post on the survey sheet. Several crossings share the same street name.
 
 Walk any proposed detour before changing the lines in [[Notes/Map symbols]].
+
+## Retired pilot
+
+The retired pilot map used a solid line to bypass the footbridge stairs.

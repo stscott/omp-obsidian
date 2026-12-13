@@ -92,11 +92,13 @@ def _windows(line):
         yield start, len(line)
 
 
-def _passages(root):
-    for path, text in notes(root).items():
+def _passages(root, review_lines=None):
+    documents = (review_lines.items() if review_lines is not None else
+                 ((path, text.splitlines()) for path, text in notes(root).items()))
+    for path, lines in documents:
         title = Path(path).stem
         frontmatter = False
-        for number, raw in enumerate(text.splitlines(), 1):
+        for number, raw in enumerate(lines, 1):
             line = " ".join(raw.split())
             if number == 1 and line == "---":
                 frontmatter = True
@@ -175,14 +177,17 @@ def _vectors(root, texts, encode):
     return np.frombuffer(data, dtype=np.float32).reshape(len(keys), 384)
 
 
-def semantic(root: Path, queries: list[str]) -> list[list[tuple[str, int, str, float]]]:
-    """Return up to five distinct current notes per query, or abstain. Never store queries."""
+def semantic(root: Path, queries: list[str], *,
+             review_lines: dict[str, list[str]] | None = None) -> list[list[tuple[str, int, str, float]]]:
+    """Ordinary search can abstain. Evidence review takes three leads from its exact snapshot."""
+    review = review_lines is not None
+    limit = 3 if review else 5
     if not queries:
         return []
     try:
         encode = _encoder()
         sources, texts = [], []
-        for source, text in _passages(root):
+        for source, text in _passages(root, review_lines):
             sources.append(source)
             texts.append(text)
         vectors = _vectors(root, texts, encode)
@@ -201,7 +206,7 @@ def semantic(root: Path, queries: list[str]) -> list[list[tuple[str, int, str, f
             seen = set()
             for i in (-scores).argsort(kind="stable"):
                 score = float(scores[i])
-                if score < cutoff or len(hits) == 5:
+                if len(hits) == limit or (not review and score < cutoff):
                     break
                 path, number, line, start, stop = sources[i]
                 if path not in seen:
@@ -209,6 +214,7 @@ def semantic(root: Path, queries: list[str]) -> list[list[tuple[str, int, str, f
                     # Show neighboring context when the best window cuts through a fact.
                     snippet = line[max(0, start - 180):stop + 180].strip()
                     hits.append((path, number, snippet, score))
-                    cutoff = max(cutoff, score - 0.07)
+                    if not review:
+                        cutoff = max(cutoff, score - 0.07)
         results.append(hits)
     return results

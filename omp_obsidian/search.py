@@ -181,6 +181,93 @@ def _find(args):
     return 1
 
 
+def _context(lines, number, snippet):
+    """Show the title, status and nearby lines, preserving original citation numbers."""
+    selected = set(range(max(1, number - 3), min(len(lines), number + 3) + 1))
+    # Keep each governing heading and its own metadata, not a sibling's status.
+    scopes = {0: {}}
+    level = 0
+    for n, raw in enumerate(lines, 1):
+        if n > number:
+            break
+        line = raw.strip().strip("*")
+        heading = re.match(r"^(#{1,6})(?:\s|$)", line)
+        if heading:
+            level = len(heading[1])
+            for depth in range(level, 7):
+                scopes.pop(depth, None)
+            scopes[level] = {"heading": n}
+        elif field := re.match(r"(?i)^(title|(?:document )?status|updated|date)\s*[:=]", line):
+            scopes[level][field[1].casefold()] = n
+    for scope in scopes.values():
+        selected.update(scope.values())
+    for n in sorted(selected):
+        line = lines[n - 1]
+        if n == number and len(line) > 540:
+            line = "… " + snippet + " …"
+        elif len(line) > 540:
+            line = line[:539] + "…"
+        print(_display(f"  {'>' if n == number else ' '} {n}: {line}"))
+
+
+def _references(documents, term):
+    """One reference per matching note, including notes without semantic passages."""
+    for path, lines in documents.items():
+        for number, line in enumerate(lines, 1):
+            if term in line.casefold():
+                yield path, number
+                break
+        else:
+            if term in Path(path).stem.casefold():
+                yield path, "[title]"
+
+
+def _evidence(args):
+    query = " ".join(args.words).strip()
+    if not query:
+        raise ValueError("Enter a non-empty question")
+    terms = dict.fromkeys(term.strip().casefold() for term in (args.term or [query]))
+    if "" in terms:
+        raise ValueError("Enter a non-empty literal phrase")
+
+    documents = {path: text.split("\n") for path, text in notes(args.vault).items()}
+    try:
+        hits, = semantic(args.vault, [query], review_lines=documents)
+    except RuntimeError as error:
+        print(_display(str(error)), file=sys.stderr)
+        hits = []
+    print("Evidence candidates only, not answers. Even weak matches are included.")
+    candidates = set()
+    for path, number, snippet, score in hits:
+        candidates.add(path)
+        print(_display(f"{path}:{number}: [semantic candidate {score:.3f}]"))
+        _context(documents[path], number, snippet)
+
+    found = bool(hits)
+    for term in terms:
+        refs = []
+        outside = 0
+        total = 0
+        for path, location in _references(documents, term):
+            total += 1
+            label = "in shortlist"
+            if path not in candidates:
+                outside += 1
+                if outside > 6:
+                    continue
+                label = "outside shortlist"
+            refs.append(f"  {path}:{location} [{label}]")
+        found |= bool(refs)
+        print(_display(f"Literal {term!r}: {total} matching notes"))
+        for ref in refs:
+            print(_display(ref))
+        if outside > 6:
+            print(f"  … {outside - 6} more outside shortlist")
+    print("Verify authority, date and scope in the sources. Clarify ambiguous meanings; "
+          "abstain if evidence is insufficient or conflicts remain unresolved.")
+    return 0 if found else 1
+
+
 def _model(args):
     print(f"Verified local model: {install_model()}")
     return 0
@@ -194,5 +281,10 @@ def register(subparsers):
     mode.add_argument("--semantic", action="store_true", help="Only show offline semantic suggestions")
     find.add_argument("words", metavar="WORD", nargs="+")
     find.set_defaults(func=_find)
+    evidence = subparsers.add_parser("evidence", help="Review literal and offline semantic candidates")
+    evidence.add_argument("--term", action="append", metavar="PHRASE",
+                          help="Check a literal phrase (repeatable; default: the whole question)")
+    evidence.add_argument("words", metavar="QUESTION", nargs="+")
+    evidence.set_defaults(func=_evidence)
     model = subparsers.add_parser("model", help="Download and verify the pinned BGE-small model")
     model.set_defaults(func=_model, requires_vault=False)

@@ -17,7 +17,8 @@
   {
     "query": "Which line should I follow to avoid the footbridge stairs?",
     "path": "Notes/Map symbols.md",
-    "evidence": "A dashed line marks the step-free route"
+    "evidence": "A dashed line marks the step-free route",
+    "wrong": "a solid line to bypass the footbridge stairs"
   },
   {
     "query": "Can a café get a star on the map if it shuts halfway through the walk?",
@@ -67,7 +68,8 @@
   {
     "query": "I arrived after the library shut. Who takes their delivery instead?",
     "path": "Notes/Stock rounds.md",
-    "evidence": "leave its bundle at the theatre box office"
+    "evidence": "leave its bundle at the theatre box office",
+    "wrong": "in the striped tray at the print shop"
   },
   {
     "query": "Where do I put surplus copies when we switch editions?",

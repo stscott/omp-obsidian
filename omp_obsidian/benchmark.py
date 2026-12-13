@@ -27,10 +27,11 @@ def _cases(root):
     for number, case in enumerate(data, 1):
         label = f'Benchmarks.json case {number}: '
         if not isinstance(case, dict) or not (
-            case.keys() == {'query', 'path', 'evidence'} or
+            case.keys() in ({'query', 'path', 'evidence'}, {'query', 'path', 'evidence', 'wrong'}) or
             (case.keys() == {'query', 'negative'} and case['negative'] is True)
         ):
-            raise ValueError(label + 'expected query, path and evidence, or query and negative: true.')
+            raise ValueError(label + 'expected query, path and evidence (optional wrong), '
+                             'or query and negative: true.')
         for key, value in case.items():
             if key == 'negative':
                 continue
@@ -41,6 +42,8 @@ def _cases(root):
             if (path.is_absolute() or '..' in path.parts or '\\' in case['path'] or
                     str(path) != case['path'] or path.suffix.lower() != '.md'):
                 raise ValueError(label + 'expected a vault-relative Markdown path using /.')
+            if 'wrong' in case and _normalize(case['wrong']) == _normalize(case['evidence']):
+                raise ValueError(label + 'wrong must be distinct from evidence.')
         query = case['query'].strip().casefold()
         if query in seen:
             raise ValueError(label + 'duplicate query.')
@@ -54,14 +57,28 @@ def _normalize(text):
     return ' '.join(text.split()).casefold()
 
 
+def _wrong_rank(vault, target, lines, phrase, hits, number):
+    if any(phrase in vault[target][n - 1] for n in lines):
+        raise ValueError(f'Benchmarks.json case {number}: wrong must be on a separate line.')
+    if not any(phrase in line for body in vault.values() for line in body):
+        raise ValueError(f'Benchmarks.json case {number}: wrong passage absent from searchable notes.')
+    for rank, (path, n, snippet, _) in enumerate(hits[:5], 1):
+        body = vault.get(path, ())
+        if 1 <= n <= len(body) and phrase in body[n - 1] and phrase in _normalize(snippet):
+            return rank
+    return None
+
+
 def _measure(root, cases, baseline):
     # The retriever receives only queries. Never open a path supplied by a hit.
     results = search.semantic(root, [case['query'] for case in cases])
-    vault = notes(root)
+    vault = {path: [_normalize(line) for line in body.splitlines()]
+             for path, body in notes(root).items()}
     ranks = {}
     failures = []
     outside_top3 = []
     negatives = false_hits = 0
+    annotated = wrong_ahead = wrong_any = 0
     for number, (case, hits) in enumerate(zip(cases, results, strict=True), 1):
         if case.get('negative'):
             negatives += 1
@@ -71,13 +88,22 @@ def _measure(root, cases, baseline):
             continue
         target = case['path']
         phrase = _normalize(case['evidence'])
-        lines = {n for n, line in enumerate(vault.get(target, '').splitlines(), 1)
-                 if phrase in _normalize(line)}
+        lines = {n for n, line in enumerate(vault.get(target, ()), 1) if phrase in line}
         # One long source line can produce multiple independently ranked passages.
         rank = next((i for i, (path, line, snippet, _) in enumerate(hits[:5], 1)
                      if path == target and line in lines and phrase in _normalize(snippet)), None)
-        # Reordering the suite must not invalidate earlier measurements.
-        key = hashlib.sha256(json.dumps(case, sort_keys=True).encode()).hexdigest()
+        if 'wrong' in case:
+            annotated += 1
+            wrong = _wrong_rank(vault, target, lines, _normalize(case['wrong']), hits, number)
+            if wrong is not None:
+                wrong_any += 1
+                if rank is None or wrong < rank:
+                    wrong_ahead += 1
+                    failures.append(f'Case {number}: wrong passage at rank {wrong} ahead of '
+                                    f'evidence ({rank or "outside top 5"}).')
+        # Neither reordering nor annotating a case should reset its existing baseline.
+        identity = {k: case[k] for k in ('query', 'path', 'evidence')}
+        key = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
         ranks[key] = rank
         previous = baseline.get(key)
         if rank is None or rank > 3:
@@ -92,6 +118,8 @@ def _measure(root, cases, baseline):
                         'Inspect cases: ' + ', '.join(outside_top3) + '.')
     report = dict(status='regressed' if failures else 'ok', total=len(ranks),
                   top1=sum(r == 1 for r in ranks.values()), top3=top3,
+                  found_any=sum(r is not None for r in ranks.values()),
+                  annotated=annotated, wrong_ahead=wrong_ahead, wrong_any=wrong_any,
                   negatives=negatives, rejected=negatives - false_hits)
     return report, ranks, failures
 
@@ -114,14 +142,25 @@ def _load(path):
 
 def _summary(report):
     status = report['status']
+    counts = ('total', 'top1', 'top3', 'rejected', 'negatives')
+    # Older reports may not include these counts.
+    if 'found_any' in report:
+        counts += ('found_any',)
+    if 'annotated' in report:
+        counts += ('annotated', 'wrong_ahead', 'wrong_any')
     if status not in ('ok', 'regressed') or not all(
         type(report.get(k)) is int and 0 <= report[k] <= _MAX_CASES
-        for k in ('total', 'top1', 'top3', 'rejected', 'negatives')
+        for k in counts
     ):
         return 'Semantic benchmark unavailable. Run `omp-obsidian check --dry-run`.'
     text = (f"Semantic benchmark {status}: top 1 {report['top1']}/{report['total']}, "
-            f"top 3 {report['top3']}/{report['total']}, "
-            f"unrelated rejected {report['rejected']}/{report['negatives']}.")
+            f"top 3 {report['top3']}/{report['total']}, ")
+    if 'found_any' in report:
+        text += f"correct found anywhere {report['found_any']}/{report['total']}, "
+    text += f"unrelated rejected {report['rejected']}/{report['negatives']}."
+    if report.get('annotated'):
+        text += (f" Wrong ahead {report['wrong_ahead']}/{report['annotated']}, "
+                 f"wrong found anywhere {report['wrong_any']}/{report['annotated']}.")
     if status == 'regressed':
         text += ' Inspect `omp-obsidian check --dry-run`.'
     return text

@@ -164,6 +164,56 @@ class BenchmarkTests(VaultTest):
         self.assertIn('regressed', benchmark.review_line(self.root, date.today()))
         self.assertEqual(self.run_check([[], [self.hit]]), 0)
 
+    def test_found_any_counts_evidence_below_top_three_without_relaxing_gate(self):
+        others = [(f'Notes/Draft{i}.md', 1, 'Draft', 0.95) for i in range(4)]
+        self.assertEqual(self.run_check([[*others, self.hit], []]), 1)
+        summary = benchmark.review_line(self.root, date.today())
+        self.assertIn('top 3 0/1, correct found anywhere 1/1', summary)
+        self.assertEqual(self.run_check([[*others, self.other], []]), 1)
+        self.assertIn('correct found anywhere 0/1', benchmark.review_line(self.root, date.today()))
+
+    def test_legacy_report_does_not_invent_unmeasured_counts(self):
+        day = date.today()
+        latest = dict(status='ok', total=4, top1=3, top3=3, negatives=1, rejected=1)
+        state_dir(self.root)
+        self.state.write_text(json.dumps(dict(date=day.isoformat(), latest=latest, baseline={})))
+        summary = benchmark.review_line(self.root, day)
+        self.assertIn('top 3 3/4', summary)
+        self.assertNotIn('found anywhere', summary)
+
+    def test_wrong_passage_ahead_or_alone_fails_but_later_only_counts(self):
+        self.write('Notes/Draft.md', '# Old plan\nUse green [9].\n')
+        wrong = ('Notes/Draft.md', 2, 'Use green [9].', 0.92)
+        case = dict(self.positive, wrong='GREEN   [9]')
+        self.write('Benchmarks.json', json.dumps([case]))
+        for hits in ([wrong], [self.other, wrong, self.hit]):
+            self.assertEqual(self.run_check([hits]), 1)
+            self.assertIn('Wrong ahead 1/1', benchmark.review_line(self.root, date.today()))
+        self.assertIn('wrong passage at rank 2', self.errors.getvalue())
+        self.assertEqual(self.run_check([[self.hit, wrong]]), 0)
+        librarian.review(self.args)
+        report = (self.root / 'Knowledge review.md').read_text(encoding='utf-8')
+        self.assertIn('Wrong ahead 0/1, wrong found anywhere 1/1', report)
+        for text in (self.state.read_text(), report, self.errors.getvalue()):
+            self.assertNotIn('green', text.casefold())
+
+    def test_adding_wrong_preserves_original_rank_and_checks_returned_window(self):
+        self.assertEqual(self.run_check([[self.hit], []]), 0)
+        self.write('Notes/Other.md', '# Draft\nUse blue [42].' + ' Later.' * 100 + ' Use red.\n')
+        self.write('Benchmarks.json', json.dumps([dict(self.positive, wrong='Use red')]))
+        self.assertEqual(self.run_check([[self.other, self.hit]]), 1)
+        self.assertIn('rank 1 fell to 2', self.errors.getvalue())
+        self.assertIn('wrong found anywhere 0/1', self.output.getvalue())
+
+    def test_wrong_requires_a_distinct_searchable_passage_on_a_positive_case(self):
+        for wrong in ('', 123, 'blue  [42]', 'Use blue', 'missing'):
+            with self.subTest(wrong=wrong):
+                self.write('Benchmarks.json', json.dumps([dict(self.positive, wrong=wrong)]))
+                self.assertEqual(self.run_check([[self.hit]]), 2)
+        self.assertIn('wrong passage absent', self.errors.getvalue())
+        self.write('Benchmarks.json', json.dumps([self.positive, dict(self.negative, wrong='blue')]))
+        self.assertEqual(self.run_check([[self.hit], []]), 2)
+
     def test_evidence_must_be_in_returned_window_of_long_line(self):
         prefix = 'Unrelated material. ' * 15
         self.note.write_text('# Colors\n' + prefix + 'Use blue\t  [42].\n', encoding='utf-8')

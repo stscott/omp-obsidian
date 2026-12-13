@@ -33,7 +33,10 @@ class SearchTests(unittest.TestCase):
         search.register(self.parser.add_subparsers())
 
     def find(self, *words):
-        args = self.parser.parse_args(["find", *words])
+        return self.command("find", *words)
+
+    def command(self, *words):
+        args = self.parser.parse_args(words)
         args.vault = self.root
         out, err = StringIO(), StringIO()
         with redirect_stdout(out), redirect_stderr(err):
@@ -84,6 +87,72 @@ class SearchTests(unittest.TestCase):
         summary = "\n".join(search.miss_summary(self.root))
         self.assertIn("No results", summary)
         self.assertIn("Semantic search unavailable", summary)
+
+    def test_nested_advice_preserves_governing_headings_and_status(self):
+        lines = ["# Procedures", "Status: Current", "", "## Superseded", "### details",
+                 "", "", "", "", "", "Old advice"]
+        out = StringIO()
+        with redirect_stdout(out):
+            search._context(lines, 11, "Old advice")
+        self.assertIn("2: Status: Current", out.getvalue())
+        self.assertIn("4: ## Superseded", out.getvalue())
+        self.assertIn("5: ### details", out.getvalue())
+        lines.extend(["## Replacement", "", "", "", "", "New advice"])
+        out = StringIO()
+        with redirect_stdout(out):
+            search._context(lines, 17, "New advice")
+        self.assertIn("12: ## Replacement", out.getvalue())
+        self.assertNotIn("Superseded", out.getvalue())
+
+    def test_evidence_checks_independent_phrases_even_without_model(self):
+        (self.notes / "A\nOther C++.md").write_text("Sign\nUse a C++ compiler.")
+        (self.notes / "Green light.md").write_text("# Sign")
+        (self.notes / "False.md").write_text("green traffic light; CCC")
+        (self.root / "Archive").mkdir()
+        for name in ("Archive/Old.md", ".Secret.md", "Journal.md", "Knowledge review.md"):
+            (self.root / name).write_text("green light C++")
+        status, out, err = self.command("evidence", "--term", "C++", "--term", "green light",
+                                        "--term", "z\x1b[2K", "What", "changed?")
+        self.assertEqual(status, 0)
+        self.assertIn("omp-obsidian model", err)
+        self.assertIn(r"Notes/A\nOther C++.md:2 [outside shortlist]", out)
+        self.assertIn("Notes/Green light.md:[title]", out)
+        self.assertEqual(out.count(".md:"), 2)
+        self.assertNotIn("\x1b", out)
+        self.assertIn("0 matching notes", out)
+        self.assertFalse(self.model.exists())
+        self.assertFalse(state_dir(self.root, create=False).exists())
+        self.assertEqual(self.command("evidence", "C++")[0], 0)
+        self.assertEqual(self.command("evidence", "unrelated")[0], 1)
+        with self.assertRaisesRegex(ValueError, "non-empty"):
+            self.command("evidence", "--term", " ", "sign")
+
+    @unittest.skipUnless(os.environ.get("OMP_OBSIDIAN_TEST_MODEL"), "requires local BGE-small assets")
+    def test_evidence_keeps_weak_distinct_candidates_with_numbered_context(self):
+        self.model.mkdir(parents=True)
+        for name in ("tokenizer.json", "model_quantized.onnx"):
+            shutil.copyfile(Path(os.environ["OMP_OBSIDIAN_TEST_MODEL"]) / name, self.model / name)
+        for name in ("A\nOther", "B", "C", "D"):
+            (self.notes / f"{name}.md").write_text(
+                "---\nstatus: draft\nupdated: 2026-01-01\n---\n# Maintenance\n"
+                + "\n" * 12 + "## Spring\nApple trees require pruning.\n"
+                + "Apple trees require pruning.\n## \x1b[2KCorrection\n"
+                + "#\n" * 12 + "## Distant unrelated heading")
+        (self.notes / "Other meaning.md").write_text("# Spring water")
+        question = "How do submarines navigate underwater?"
+        self.assertEqual(search.semantic(self.root, [question]), [[]])
+        status, out, err = self.command("evidence", "--term", "Spring water", question)
+        self.assertEqual((status, err), (0, ""))
+        candidates = [line.split(".md:")[0] for line in out.splitlines() if "[semantic candidate" in line]
+        self.assertEqual(len(candidates), 3)
+        self.assertEqual(len(set(candidates)), 3)
+        self.assertIn("Notes/Other meaning.md:1 [outside shortlist]", out)
+        self.assertIn("2: status: draft", out)
+        self.assertIn("5: # Maintenance", out)
+        self.assertIn(r"21: ## \x1b[2KCorrection", out)
+        self.assertNotIn("Distant", out)
+        self.assertNotIn(question.encode(), (state_dir(self.root) / "passages.sqlite").read_bytes())
+        self.assertEqual(search.miss_summary(self.root), [])
 
     def test_bounded_counters_do_not_store_terms_or_render_unknown_labels(self):
         query = "backup unique-canary-123"
