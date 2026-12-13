@@ -1,0 +1,104 @@
+[
+  {
+    "query": "Why did we leave the canal shortcut off the map?",
+    "path": "Notes/Route survey.md",
+    "evidence": "the lock gate closes at sunset"
+  },
+  {
+    "query": "Why couldn't walkers coming from the east see the mill sign?",
+    "path": "Notes/Route survey.md",
+    "evidence": "a hedge hid the mill sign from anyone approaching from the east"
+  },
+  {
+    "query": "How do I pinpoint a blocked crossing if the street name isn't specific enough?",
+    "path": "Notes/Route survey.md",
+    "evidence": "mark the nearest numbered lamp post"
+  },
+  {
+    "query": "Which line should I follow to avoid the footbridge stairs?",
+    "path": "Notes/Map symbols.md",
+    "evidence": "A dashed line marks the step-free route"
+  },
+  {
+    "query": "Can a café get a star on the map if it shuts halfway through the walk?",
+    "path": "Notes/Map symbols.md",
+    "evidence": "Only draw one if the venue stays open until the last group passes"
+  },
+  {
+    "query": "Why can't we just use different ink colours in the legend?",
+    "path": "Notes/Map symbols.md",
+    "evidence": "the blue and violet inks looked identical under amber lamps"
+  },
+  {
+    "query": "What should people waiting in the rain be able to find without unfolding the guide?",
+    "path": "Notes/Fold proof.md",
+    "evidence": "The meeting point must be visible on the closed guide"
+  },
+  {
+    "query": "How much space should I leave between a place name and the fold?",
+    "path": "Notes/Fold proof.md",
+    "evidence": "at least 4 mm from a crease"
+  },
+  {
+    "query": "The corner marks don't match through the paper. Should I shift the artwork?",
+    "path": "Notes/Fold proof.md",
+    "evidence": "correct the printer alignment before moving any artwork"
+  },
+  {
+    "query": "What went wrong when people wrote on the glossy paper?",
+    "path": "Notes/Print run.md",
+    "evidence": "Pencil notes rubbed off the glossy sample"
+  },
+  {
+    "query": "Where can a reader look up their copy's edition code?",
+    "path": "Notes/Print run.md",
+    "evidence": "inside the back flap, just below the compass"
+  },
+  {
+    "query": "How often does the press operator need to compare copies against the proof?",
+    "path": "Notes/Print run.md",
+    "evidence": "the first sheet and every fiftieth sheet"
+  },
+  {
+    "query": "There are eight guides left in the rack. How many should there be after my delivery?",
+    "path": "Notes/Stock rounds.md",
+    "evidence": "If fewer than ten remain, top up the rack to thirty"
+  },
+  {
+    "query": "I arrived after the library shut. Who takes their delivery instead?",
+    "path": "Notes/Stock rounds.md",
+    "evidence": "leave its bundle at the theatre box office"
+  },
+  {
+    "query": "Where do I put surplus copies when we switch editions?",
+    "path": "Notes/Stock rounds.md",
+    "evidence": "in the striped tray at the print shop"
+  },
+  {
+    "query": "What do we write down when someone tells the desk they got lost?",
+    "path": "Notes/Visitor reports.md",
+    "evidence": "edition code, direction of travel and last landmark"
+  },
+  {
+    "query": "Three friends walking together complained about the same junction. Does that count as three reports?",
+    "path": "Notes/Visitor reports.md",
+    "evidence": "Count a group travelling together as one report"
+  },
+  {
+    "query": "How can I tell if the new arrow actually fixed the confusing turn?",
+    "path": "Notes/Visitor reports.md",
+    "evidence": "only if they find the turn without a hint"
+  },
+  {
+    "query": "What temperature should I bake sourdough at?",
+    "negative": true
+  },
+  {
+    "query": "How do I pair Bluetooth headphones with a laptop?",
+    "negative": true
+  },
+  {
+    "query": "When is the next lunar eclipse visible from Tokyo?",
+    "negative": true
+  }
+]
