@@ -2,7 +2,7 @@
 name: omp-obsidian
 description: Use a local Obsidian Markdown vault as project memory. Recall earlier decisions, distill verified findings at handoff, and investigate conflicting notes or retrieval failures. Works with plain files or the optional omp-obsidian CLI.
 metadata:
-  version: "0.1.0"
+  version: "0.2.0"
   keywords: "obsidian, markdown, knowledge, memory, retrieval"
   license: MIT
   repository: https://github.com/stscott/omp-obsidian

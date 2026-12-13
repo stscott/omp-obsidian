@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "omp-obsidian"
-version = "0.1.0"
+version = "0.2.0"
 description = "Local Markdown knowledge retrieval and review for omp and Obsidian"
 readme = "README.md"
 license = "MIT"

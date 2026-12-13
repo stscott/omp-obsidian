@@ -113,7 +113,7 @@ Use `check --dry-run` to preview. A recorded run must find supporting lines in t
 
 For a positive case, optionally add `"wrong"` with a distinctive quote from an obsolete decision or disputed report. Use a different line from the expected evidence. If the misleading passage outranks the right one or is returned without it, the check flags a regression. A lower-ranked distractor is worth reviewing but is not itself a failure. These are checks against examples you supply, not automatic fact-checking.
 
-On the untouched Lantern Loop vault, v0.1.0 with the pinned CPU model found the expected passage first for **14 of 18** questions. The other four were still missing in the top three. All three unrelated questions returned no suggestions. That's a small reproducible example, not an accuracy guarantee for your vault. Run `omp-obsidian check --dry-run` before replacing the examples to compare.
+On the untouched Lantern Loop vault, v0.2.0 with the pinned CPU model found the expected passage first for **14 of 18** questions. The other four were still missing in the top three. All three unrelated questions returned no suggestions. Neither of the two annotated misleading passages ranked ahead of the correct evidence. That's a small reproducible example, not an accuracy guarantee for your vault. Run `omp-obsidian check --dry-run` before replacing the examples to compare.
 
 To run the tests from the checkout, use `python -m unittest discover -s tests`. To include real inference, install the semantic extra, run `omp-obsidian model`, and set `OMP_OBSIDIAN_TEST_MODEL` to the directory it prints before running the tests.
 
